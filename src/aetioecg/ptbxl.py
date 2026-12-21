@@ -2,6 +2,7 @@
 
 `base` is a local copy of the dataset or its PhysioNet URL; the same relative paths are read from either.
 Only the two CSV indexes (~7 MB) are read up front, each record (120 KB at 500 Hz) on request.
+Heart rates come from the bundled `ptbxl_rates.csv` (PTB-XL+, see `scripts/ptbxl_plus_rates.py`).
 """
 
 import ast
@@ -24,6 +25,7 @@ CITATION = (
     "electrocardiography dataset (version 1.0.3). PhysioNet. https://doi.org/10.13026/kfzx-aw45"
 )
 LICENSE = "CC BY 4.0"
+RATES = Path(__file__).parent / "ptbxl_rates.csv"  # ecg_id -> ventricular rate (bpm), GE 12SL via PTB-XL+ 1.0.1
 MIN_LIKELIHOOD = 50  # diagnostic statements below this are "unlikely" and ignored; 0 means "not rated" (form, rhythm)
 BASELINE = frozenset({"SR"})  # sinus rhythm is not an unwanted extra finding
 NOISE = ("baseline_drift", "static_noise", "burst_noise", "electrodes_problems")
@@ -42,12 +44,19 @@ class _Record:
     codes: frozenset[str]
     sex: int  # Sex enum value
     age: int | None
+    heart_rate: int | None
     flaws: int  # noise annotations, plus 1 when not validated by a human
 
 
+def _rates(path: Path = RATES) -> dict[int, int]:
+    with path.open(encoding="utf-8") as f:
+        return {int(r["ecg_id"]): int(r["heart_rate"]) for r in csv.DictReader(f)}
+
+
 class PtbXl:
-    def __init__(self, base: str = PHYSIONET):
+    def __init__(self, base: str = PHYSIONET, rates: dict[int, int] | None = None):
         self.base = base if base.endswith("/") else base + "/"
+        self.rates = _rates() if rates is None else rates
 
     def _read(self, rel: str) -> bytes:
         if self.base.startswith(("http://", "https://")):
@@ -64,13 +73,15 @@ class PtbXl:
         for row in self._csv("ptbxl_database.csv"):
             likelihoods: dict[str, float] = ast.literal_eval(row["scp_codes"])
             age = int(float(row["age"])) if row["age"] else None
+            ecg_id = int(row["ecg_id"])
             records.append(
                 _Record(
-                    ecg_id=int(row["ecg_id"]),
+                    ecg_id=ecg_id,
                     path=row["filename_hr"],
                     codes=frozenset(code for code, p in likelihoods.items() if p == 0 or p >= MIN_LIKELIHOOD),
                     sex=Sex.SEX_FEMALE if row["sex"] == "1" else Sex.SEX_MALE,
                     age=min(age, 90) if age is not None else None,  # PTB-XL codes ages over 89 as 300
+                    heart_rate=self.rates.get(ecg_id),
                     flaws=sum(bool(row[col].strip()) for col in NOISE) + (row["validated_by_human"] != "True"),
                 )
             )
@@ -103,12 +114,15 @@ class PtbXl:
     def retrieve(self, request: EcgRequest, rng: random.Random) -> Recording:
         wanted = frozenset(request.statements)
         age = request.age if request.HasField("age") else None
+        rate = request.heart_rate if request.HasField("heart_rate") else None
 
-        def rank(r: _Record) -> tuple[int, int, bool, int]:
-            # fewest extra findings, then cleanest signal, then the requested sex, then age within 10-year steps
+        def rank(r: _Record) -> tuple[int, int, int, bool, int]:
+            # fewest extra findings, then heart rate within 10 bpm steps (a visibly wrong rate is worse than noise),
+            # then cleanest signal, then the requested sex, then age within 10-year steps; unknown rate ranks last
             extras = len(r.codes - wanted - BASELINE)
+            rate_gap = (abs(r.heart_rate - rate) // 10 if r.heart_rate is not None else 1000) if rate is not None else 0
             age_gap = abs(r.age - age) // 10 if age is not None and r.age is not None else 0
-            return extras, r.flaws, bool(request.sex) and r.sex != request.sex, age_gap
+            return extras, rate_gap, r.flaws, bool(request.sex) and r.sex != request.sex, age_gap
 
         candidates = self._candidates(wanted)
         if not candidates:
@@ -122,6 +136,7 @@ class PtbXl:
             statements=sorted(record.codes),
             sex=record.sex,
             age=record.age,
+            heart_rate=record.heart_rate,
             attribution=Attribution(record=f"ptb-xl/{record.ecg_id}", citation=CITATION, license=LICENSE),
         )
 

@@ -59,18 +59,20 @@ class EcgOptions(_message.Message):
     def __init__(self, source: _Optional[str] = ..., statements: _Optional[_Iterable[_Union[Statement, _Mapping]]] = ...) -> None: ...
 
 class EcgRequest(_message.Message):
-    __slots__ = ("statements", "sex", "age", "seed", "format")
+    __slots__ = ("statements", "sex", "age", "seed", "format", "heart_rate")
     STATEMENTS_FIELD_NUMBER: _ClassVar[int]
     SEX_FIELD_NUMBER: _ClassVar[int]
     AGE_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
     FORMAT_FIELD_NUMBER: _ClassVar[int]
+    HEART_RATE_FIELD_NUMBER: _ClassVar[int]
     statements: _containers.RepeatedScalarFieldContainer[str]
     sex: Sex
     age: int
     seed: int
     format: ImageFormat
-    def __init__(self, statements: _Optional[_Iterable[str]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., format: _Optional[_Union[ImageFormat, str]] = ...) -> None: ...
+    heart_rate: int
+    def __init__(self, statements: _Optional[_Iterable[str]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., format: _Optional[_Union[ImageFormat, str]] = ..., heart_rate: _Optional[int] = ...) -> None: ...
 
 class Attribution(_message.Message):
     __slots__ = ("record", "citation", "license")
@@ -83,7 +85,7 @@ class Attribution(_message.Message):
     def __init__(self, record: _Optional[str] = ..., citation: _Optional[str] = ..., license: _Optional[str] = ...) -> None: ...
 
 class Ecg(_message.Message):
-    __slots__ = ("mime_type", "image", "statements", "sex", "age", "seed", "attribution")
+    __slots__ = ("mime_type", "image", "statements", "sex", "age", "seed", "attribution", "heart_rate")
     MIME_TYPE_FIELD_NUMBER: _ClassVar[int]
     IMAGE_FIELD_NUMBER: _ClassVar[int]
     STATEMENTS_FIELD_NUMBER: _ClassVar[int]
@@ -91,6 +93,7 @@ class Ecg(_message.Message):
     AGE_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
     ATTRIBUTION_FIELD_NUMBER: _ClassVar[int]
+    HEART_RATE_FIELD_NUMBER: _ClassVar[int]
     mime_type: str
     image: bytes
     statements: _containers.RepeatedCompositeFieldContainer[Statement]
@@ -98,7 +101,8 @@ class Ecg(_message.Message):
     age: int
     seed: int
     attribution: Attribution
-    def __init__(self, mime_type: _Optional[str] = ..., image: _Optional[bytes] = ..., statements: _Optional[_Iterable[_Union[Statement, _Mapping]]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ...) -> None: ...
+    heart_rate: int
+    def __init__(self, mime_type: _Optional[str] = ..., image: _Optional[bytes] = ..., statements: _Optional[_Iterable[_Union[Statement, _Mapping]]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ..., heart_rate: _Optional[int] = ...) -> None: ...
 
 class EcgCheck(_message.Message):
     __slots__ = ("available", "reason")

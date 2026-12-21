@@ -25,6 +25,7 @@ class Recording:
     statements: list[str]  # SCP-ECG codes the recording shows, all listed in the source's options
     sex: int  # Sex enum value
     age: int | None
+    heart_rate: int | None  # ventricular rate in bpm
     attribution: Attribution
 
 
@@ -84,6 +85,7 @@ def get_ecg(source: EcgSource, request: EcgRequest) -> Ecg:
         statements=[known[code] for code in rec.statements],
         sex=rec.sex,  # pyright: ignore[reportArgumentType]  # protobuf enums are ints at runtime
         age=rec.age,
+        heart_rate=rec.heart_rate,
         seed=seed,
         attribution=rec.attribution,
     )
