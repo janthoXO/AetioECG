@@ -10,8 +10,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
-from aetioecg.render import render_svg
-from aetioecg.v1.ecg_pb2 import Attribution, Ecg, EcgCheck, EcgOptions, EcgRequest, Statement
+from aetioecg.render import render_svg, svg_to_png
+from aetioecg.v1.ecg_pb2 import Attribution, Ecg, EcgCheck, EcgOptions, EcgRequest, ImageFormat, Statement
 
 LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
 
@@ -70,14 +70,17 @@ def check_ecg(source: EcgSource, request: EcgRequest) -> EcgCheck:
 
 
 def get_ecg(source: EcgSource, request: EcgRequest) -> Ecg:
-    """Validate the request against the source's options, retrieve a recording and render it as SVG.
-    Same request and seed give the same ECG."""
+    """Validate the request against the source's options, retrieve a recording and render it as SVG,
+    or as PNG when `request.format` asks for it. Same request and seed give the same ECG."""
     known = _validate(source, request)
     seed = request.seed if request.HasField("seed") else random.randrange(2**32)
     rec = source.retrieve(request, random.Random(seed))
+    image, mime_type = render_svg(rec.leads, rec.rate), "image/svg+xml"
+    if request.format == ImageFormat.IMAGE_FORMAT_PNG:
+        image, mime_type = svg_to_png(image), "image/png"
     return Ecg(
-        mime_type="image/svg+xml",
-        image=render_svg(rec.leads, rec.rate),
+        mime_type=mime_type,
+        image=image,
         statements=[known[code] for code in rec.statements],
         sex=rec.sex,  # pyright: ignore[reportArgumentType]  # protobuf enums are ints at runtime
         age=rec.age,

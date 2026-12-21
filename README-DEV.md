@@ -61,14 +61,14 @@ Ports and adapters with one small core.
   grpc_server.py ---+                                             +-- (planned) parametric synthesis
 ```
 
-- `core.py` is the whole core interface: `list_options(source)`, `get_ecg(source, request)` and `check_ecg(source, request)` (a dry run: same validation, then `source.check`, which reads no signal; an unservable request is an `EcgCheck` with `available = false`, never an error). `get_ecg` checks the request against the source's options (at least one statement, every code known), draws a seed if none was given, calls `source.retrieve`, renders the recording with `render_svg` and assembles the `Ecg` message.
+- `core.py` is the whole core interface: `list_options(source)`, `get_ecg(source, request)` and `check_ecg(source, request)` (a dry run: same validation, then `source.check`, which reads no signal; an unservable request is an `EcgCheck` with `available = false`, never an error). `get_ecg` checks the request against the source's options (at least one statement, every code known), draws a seed if none was given, calls `source.retrieve`, renders the recording with `render_svg` (then `svg_to_png` when `format` is PNG) and assembles the `Ecg` message.
 - The one port is `EcgSource` (a `Protocol`): `options()` lists every statement it can be asked for; `retrieve(request, rng)` returns a `Recording` (12 leads in mV, sample rate, statements shown, sex, age, attribution). All randomness comes from the given `random.Random`.
 - Rendering and validation stay in the core, so a new source only produces a `Recording`.
 - `cli.source()` (cached) is the only place that picks and configures an adapter.
 
 ## Contract
 
-[`proto/aetioecg/v1/ecg.proto`](proto/aetioecg/v1/ecg.proto) defines the messages (`EcgRequest`, `Ecg`, `EcgOptions`, `Statement`, `Attribution`, enums `Sex` and `StatementKind`) and an `EcgService` with `ListOptions`, `GetEcg` and `CheckEcg`. `grpc_server.py` serves the service; the CLI and MCP expose the same three operations. JSON on the wire is the proto3 JSON mapping: camelCase field names, enums as names (`SEX_FEMALE`), `bytes` as base64 (over gRPC, `bytes` are raw).
+[`proto/aetioecg/v1/ecg.proto`](proto/aetioecg/v1/ecg.proto) defines the messages (`EcgRequest`, `Ecg`, `EcgOptions`, `Statement`, `Attribution`, enums `Sex`, `StatementKind` and `ImageFormat`) and an `EcgService` with `ListOptions`, `GetEcg` and `CheckEcg`. `grpc_server.py` serves the service; the CLI and MCP expose the same three operations. JSON on the wire is the proto3 JSON mapping: camelCase field names, enums as names (`SEX_FEMALE`), `bytes` as base64 (over gRPC, `bytes` are raw).
 
 **Regenerate** the Python code after any change to the `.proto` and commit the result:
 
@@ -128,6 +128,8 @@ Point `PTBXL_SOURCE` at the folder that contains `ptbxl_database.csv`. `/data/` 
 - display rate 250 Hz: 500 Hz input is halved, invisible at this scale, half the file size;
 - the only text is the lead names and the "25 mm/s  10 mm/mV" note, so there is nothing to translate.
 
+`svg_to_png(svg)` rasterizes that SVG for `EcgRequest.format = IMAGE_FORMAT_PNG` (for clients that cannot accept SVG, e.g. AetioMed → iluvi), with [resvg](https://github.com/linebender/resvg) (`resvg-py`, self-contained wheels, no system libraries) at 10 px/mm: 2600x1300 px, about 100 KB. The distroless image has no fonts, so the labels use the bundled `fonts/DejaVuSans.ttf` (Bitstream Vera license, `fonts/LICENSE-DejaVu`). The ECG chosen does not depend on the format.
+
 ## Adding a source adapter
 
 1. Implement `EcgSource` (`core.py`): `options()` returns an `EcgOptions` with the codes the source can produce; `retrieve(request, rng)` returns a `core.Recording` showing every requested statement (already validated against `options()`), drawing all randomness from `rng`, and raises `ValueError` when nothing fits. Leads must cover all names in `core.LEADS`, in mV.
@@ -155,10 +157,10 @@ Errors (`ValueError`, `OSError`, invalid request JSON) print `error: <message>` 
 | Tool | Arguments | Result |
 | --- | --- | --- |
 | `list_ecg_options` | none | `EcgOptions` as text content and structured content |
-| `get_ecg_svg` | `statements`, `sex` (enum name), `age`, `seed` | embedded SVG resource, and the `Ecg` without `image` as structured content |
+| `get_ecg_svg` | `statements`, `sex` (enum name), `age`, `seed`, `format` (enum name) | embedded SVG (or PNG) resource, and the `Ecg` without `image` as structured content |
 | `check_ecg` | same as `get_ecg_svg` | `EcgCheck` as text content and structured content |
 
-The `get_ecg_svg` and `check_ecg` parameters mirror `EcgRequest` field by field. The SVG is a `BlobResourceContents` with uri `ecg://<record>.svg`, MIME `image/svg+xml` and a base64 `blob`. Errors reach the client as tool errors. The stdio transport is the default; the HTTP transport (`mcp --http`) serves `/mcp` and has no authentication.
+The `get_ecg_svg` and `check_ecg` parameters mirror `EcgRequest` field by field. The image is a `BlobResourceContents` with uri `ecg://<record>.svg` (`.png`), MIME `image/svg+xml` (`image/png`) and a base64 `blob`. Errors reach the client as tool errors. The stdio transport is the default; the HTTP transport (`mcp --http`) serves `/mcp` and has no authentication.
 
 ## gRPC server
 

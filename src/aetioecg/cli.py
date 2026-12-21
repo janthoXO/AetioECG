@@ -29,10 +29,10 @@ class Options(BaseModel):
 
 
 class Get(BaseModel):
-    """Write the ECG for an EcgRequest JSON file as SVG; print the rest of aetioecg.v1.Ecg as JSON."""
+    """Write the ECG for an EcgRequest JSON file as SVG (PNG with "format": "IMAGE_FORMAT_PNG"); print the rest of aetioecg.v1.Ecg as JSON."""
 
     file: CliPositionalArg[str] = Field(description="EcgRequest JSON file, '-' reads stdin")
-    output: Path = Field(validation_alias=AliasChoices("o", "output"), description="SVG file to write")
+    output: Path = Field(validation_alias=AliasChoices("o", "output"), description="image file to write")
 
     def cli_cmd(self) -> None:
         text = sys.stdin.read() if self.file == "-" else Path(self.file).read_text(encoding="utf-8")
