@@ -117,8 +117,8 @@ For a networked deployment, run `uv run aetioecg mcp --http` and connect to `htt
 Tools:
 
 - `list_ecg_options()`: every valid statement code with description and kind. Call this first.
-- `get_ecg_svg(statements, sex?, age?, seed?)`: one ECG as an embedded `image/svg+xml` resource, plus the result without the image as structured content.
-- `check_ecg(statements, sex?, age?, seed?)`: dry run of `get_ecg_svg`, cheap; says whether an ECG exists for these arguments and why not. Call it before `get_ecg_svg`.
+- `get_ecg_svg(statements, sex?, age?, seed?, format?)`: one ECG as an embedded `image/svg+xml` (or `image/png`) resource, plus the result without the image as structured content.
+- `check_ecg(statements, sex?, age?, seed?, format?)`: dry run of `get_ecg_svg`, cheap; says whether an ECG exists for these arguments and why not. Call it before `get_ecg_svg`.
 
 ### gRPC
 
@@ -142,6 +142,7 @@ Request (`aetioecg.v1.EcgRequest`, proto3 JSON, [`examples/request.json`](exampl
 - `sex`: `SEX_MALE` or `SEX_FEMALE`, a preference. Omit for any.
 - `age`: preferred age in years, a preference. Ages above 89 count as 90 (PTB-XL does not give exact ages above 89).
 - `seed`: optional. Omit for a random one, which is returned.
+- `format`: optional. `IMAGE_FORMAT_PNG` returns the same ECG as a 2600x1300 PNG instead of SVG.
 
 Response for this request (`aetioecg.v1.Ecg`; the CLI prints it without `image`):
 
@@ -162,7 +163,7 @@ Response for this request (`aetioecg.v1.Ecg`; the CLI prints it without `image`)
 }
 ```
 
-`statements` lists everything the ECG shows, so it can contain codes you did not ask for. The `image` field holds the SVG bytes (base64 in JSON).
+`statements` lists everything the ECG shows, so it can contain codes you did not ask for. The `image` field holds the SVG bytes, or PNG bytes with `mimeType` `image/png` (base64 in JSON).
 
 ## FAQ
 

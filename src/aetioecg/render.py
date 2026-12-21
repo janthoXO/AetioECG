@@ -1,10 +1,14 @@
 """12-lead ECG as SVG on grid paper: a 3x4 lead layout (2.5 s each) plus a 10 s lead II rhythm strip.
 
 Units are millimetres at standard paper speed (25 mm/s) and gain (10 mm/mV). The SVG contains only
-lead names and the speed/gain note, no prose, so it needs no translation.
+lead names and the speed/gain note, no prose, so it needs no translation. `svg_to_png` rasterizes it
+for clients that cannot take SVG.
 """
 
 from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+import resvg_py
 
 SPEED = 25  # mm/s
 GAIN = 10  # mm/mV
@@ -15,6 +19,9 @@ MARGIN = 5
 HEIGHT = 4 * ROW + 2 * MARGIN
 LAYOUT = (("I", "aVR", "V1", "V4"), ("II", "aVL", "V2", "V5"), ("III", "aVF", "V3", "V6"))
 RHYTHM = "II"
+PNG_PX_PER_MM = 10  # 2600x1300 px: the 1 mm grid stays crisp
+# Bundled (Bitstream Vera license, see fonts/LICENSE-DejaVu): the distroless image has no system fonts.
+FONT = Path(__file__).parent / "fonts" / "DejaVuSans.ttf"
 DISPLAY_RATE = 250  # Hz; 500 Hz input is halved, invisible at this scale, half the file size
 
 GRID = f"""<defs>
@@ -54,3 +61,15 @@ def render_svg(leads: Mapping[str, Sequence[float]], rate: int) -> bytes:
 </svg>
 """
     return svg.encode()
+
+
+def svg_to_png(svg: bytes) -> bytes:
+    """The SVG from `render_svg` as PNG, PNG_PX_PER_MM pixels per millimetre."""
+    png = resvg_py.svg_to_bytes(
+        svg_string=svg.decode(),
+        dpi=25.4 * PNG_PX_PER_MM,  # the SVG's size is in mm: exactly PNG_PX_PER_MM px each
+        skip_system_fonts=True,
+        font_files=[str(FONT)],
+        sans_serif_family="DejaVu Sans",
+    )
+    return bytes(png)

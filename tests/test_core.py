@@ -1,6 +1,7 @@
 import base64
 import json
 import random
+import struct
 from array import array
 
 import pytest
@@ -11,7 +12,7 @@ from aetioecg import cli
 from aetioecg.core import LEADS, Recording, check_ecg, get_ecg
 from aetioecg.mcp_server import build_server
 from aetioecg.ptbxl import PtbXl
-from aetioecg.v1.ecg_pb2 import Attribution, EcgOptions, EcgRequest, Sex, Statement
+from aetioecg.v1.ecg_pb2 import Attribution, EcgOptions, EcgRequest, ImageFormat, Sex, Statement
 
 pytestmark = pytest.mark.anyio
 
@@ -133,6 +134,12 @@ def test_get_ecg_validates_and_is_deterministic():
     assert a.SerializeToString() == b.SerializeToString()
     assert a.mime_type == "image/svg+xml" and a.image.startswith(b"<svg")
     assert [(s.code, s.description) for s in a.statements] == [("AFIB", "atrial fibrillation"), ("IMI", "inferior MI")]
+
+
+def test_get_ecg_png():
+    ecg = get_ecg(FakeSource(), EcgRequest(statements=["AFIB"], seed=7, format=ImageFormat.IMAGE_FORMAT_PNG))
+    assert ecg.mime_type == "image/png" and ecg.image.startswith(b"\x89PNG\r\n\x1a\n")
+    assert struct.unpack(">II", ecg.image[16:24]) == (2600, 1300)  # IHDR width, height
 
 
 def test_check_ecg(ptbxl):

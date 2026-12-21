@@ -13,6 +13,12 @@ class Sex(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     SEX_MALE: _ClassVar[Sex]
     SEX_FEMALE: _ClassVar[Sex]
 
+class ImageFormat(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
+    __slots__ = ()
+    IMAGE_FORMAT_UNSPECIFIED: _ClassVar[ImageFormat]
+    IMAGE_FORMAT_SVG: _ClassVar[ImageFormat]
+    IMAGE_FORMAT_PNG: _ClassVar[ImageFormat]
+
 class StatementKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
     __slots__ = ()
     STATEMENT_KIND_UNSPECIFIED: _ClassVar[StatementKind]
@@ -22,6 +28,9 @@ class StatementKind(int, metaclass=_enum_type_wrapper.EnumTypeWrapper):
 SEX_UNSPECIFIED: Sex
 SEX_MALE: Sex
 SEX_FEMALE: Sex
+IMAGE_FORMAT_UNSPECIFIED: ImageFormat
+IMAGE_FORMAT_SVG: ImageFormat
+IMAGE_FORMAT_PNG: ImageFormat
 STATEMENT_KIND_UNSPECIFIED: StatementKind
 STATEMENT_KIND_DIAGNOSTIC: StatementKind
 STATEMENT_KIND_FORM: StatementKind
@@ -50,16 +59,18 @@ class EcgOptions(_message.Message):
     def __init__(self, source: _Optional[str] = ..., statements: _Optional[_Iterable[_Union[Statement, _Mapping]]] = ...) -> None: ...
 
 class EcgRequest(_message.Message):
-    __slots__ = ("statements", "sex", "age", "seed")
+    __slots__ = ("statements", "sex", "age", "seed", "format")
     STATEMENTS_FIELD_NUMBER: _ClassVar[int]
     SEX_FIELD_NUMBER: _ClassVar[int]
     AGE_FIELD_NUMBER: _ClassVar[int]
     SEED_FIELD_NUMBER: _ClassVar[int]
+    FORMAT_FIELD_NUMBER: _ClassVar[int]
     statements: _containers.RepeatedScalarFieldContainer[str]
     sex: Sex
     age: int
     seed: int
-    def __init__(self, statements: _Optional[_Iterable[str]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ...) -> None: ...
+    format: ImageFormat
+    def __init__(self, statements: _Optional[_Iterable[str]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., format: _Optional[_Union[ImageFormat, str]] = ...) -> None: ...
 
 class Attribution(_message.Message):
     __slots__ = ("record", "citation", "license")
