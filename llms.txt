@@ -12,7 +12,7 @@ Key facts:
 - Reproducible: the same request and seed return the same ECG; the seed is returned.
 - Contract: protobuf (`proto/aetioecg/v1/ecg.proto`), JSON on the wire in proto3 JSON form (camelCase, enums as names such as `SEX_FEMALE`).
 - Data: PTB-XL 1.0.3 (21,799 ECGs, PhysioNet, CC BY 4.0), read from a local copy or from PhysioNet via `PTBXL_SOURCE` (folder or URL). Every result carries the record id, citation (DOI 10.13026/kfzx-aw45) and license.
-- Interfaces: MCP tools `list_ecg_options` and `get_ecg_svg` (stdio or streamable HTTP); gRPC `aetioecg.v1.EcgService` (`ListOptions`, `GetEcg`, plaintext, port 50051); CLI commands `options`, `get`, `mcp`, `grpc`.
+- Interfaces: MCP tools `list_ecg_options`, `get_ecg_svg` and `check_ecg` (dry run of `get_ecg_svg`) (stdio or streamable HTTP); gRPC `aetioecg.v1.EcgService` (`ListOptions`, `GetEcg`, `CheckEcg`, plaintext, port 50051); CLI commands `options`, `get`, `check`, `mcp`, `grpc`.
 - License: MIT (code); PTB-XL data is CC BY 4.0.
 - Distribution: Docker image `ghcr.io/janthoxo/aetioecg/server` (distroless, MCP over HTTP on port 8000 by default); wheel and sdist attached to GitHub releases.
 - Stack: Python 3.13, uv, protobuf, pydantic, pydantic-settings, official MCP Python SDK.

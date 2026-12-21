@@ -62,6 +62,7 @@ List the statement codes, then get an ECG:
 ```sh
 uv run aetioecg options
 uv run aetioecg get examples/request.json -o ecg.svg
+uv run aetioecg check examples/request.json
 ```
 
 `get` writes the SVG and prints the rest of the result (statements shown, sex, age, seed, attribution) as JSON. Without `PTBXL_SOURCE`, the first call reads the dataset index (about 7 MB) from PhysioNet. To work offline, download PTB-XL once and point `PTBXL_SOURCE` at it; see the [Developer Guide](README-DEV.md#data-access).
@@ -117,10 +118,11 @@ Tools:
 
 - `list_ecg_options()`: every valid statement code with description and kind. Call this first.
 - `get_ecg_svg(statements, sex?, age?, seed?)`: one ECG as an embedded `image/svg+xml` resource, plus the result without the image as structured content.
+- `check_ecg(statements, sex?, age?, seed?)`: dry run of `get_ecg_svg`, cheap; says whether an ECG exists for these arguments and why not. Call it before `get_ecg_svg`.
 
 ### gRPC
 
-For typed service-to-service calls, `uv run aetioecg grpc` serves `aetioecg.v1.EcgService` (`ListOptions`, `GetEcg`) on `127.0.0.1:50051`, plaintext. Generate a client from [`proto/aetioecg/v1/ecg.proto`](proto/aetioecg/v1/ecg.proto); the SVG is returned as raw bytes, not base64. Reflection is off, so grpcurl needs the proto:
+For typed service-to-service calls, `uv run aetioecg grpc` serves `aetioecg.v1.EcgService` (`ListOptions`, `GetEcg`, `CheckEcg`) on `127.0.0.1:50051`, plaintext. Generate a client from [`proto/aetioecg/v1/ecg.proto`](proto/aetioecg/v1/ecg.proto); the SVG is returned as raw bytes, not base64. Reflection is off, so grpcurl needs the proto:
 
 ```sh
 grpcurl -plaintext -import-path proto -proto aetioecg/v1/ecg.proto -d '{"statements":["AFIB"],"seed":7}' 127.0.0.1:50051 aetioecg.v1.EcgService/GetEcg

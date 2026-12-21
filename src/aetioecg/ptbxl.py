@@ -89,6 +89,17 @@ class PtbXl:
     def options(self) -> EcgOptions:
         return self._options
 
+    def _candidates(self, wanted: frozenset[str]) -> list[_Record]:
+        return [r for r in self._records if wanted <= r.codes]
+
+    @staticmethod
+    def _none_fit(wanted: frozenset[str]) -> str:
+        return f"no PTB-XL record shows all of {sorted(wanted)}; try fewer statements"
+
+    def check(self, request: EcgRequest) -> str | None:
+        wanted = frozenset(request.statements)
+        return None if self._candidates(wanted) else self._none_fit(wanted)
+
     def retrieve(self, request: EcgRequest, rng: random.Random) -> Recording:
         wanted = frozenset(request.statements)
         age = request.age if request.HasField("age") else None
@@ -99,9 +110,9 @@ class PtbXl:
             age_gap = abs(r.age - age) // 10 if age is not None and r.age is not None else 0
             return extras, r.flaws, bool(request.sex) and r.sex != request.sex, age_gap
 
-        candidates = [r for r in self._records if wanted <= r.codes]
+        candidates = self._candidates(wanted)
         if not candidates:
-            raise ValueError(f"no PTB-XL record shows all of {sorted(wanted)}; try fewer statements")
+            raise ValueError(self._none_fit(wanted))
         best = min(map(rank, candidates))
         record = rng.choice([r for r in candidates if rank(r) == best])
         leads, rate = self._signal(record.path)

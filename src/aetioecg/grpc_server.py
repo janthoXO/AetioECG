@@ -2,9 +2,9 @@ from concurrent import futures
 
 import grpc
 
-from aetioecg.core import EcgSource, get_ecg, list_options
+from aetioecg.core import EcgSource, check_ecg, get_ecg, list_options
 from aetioecg.v1 import ecg_pb2_grpc
-from aetioecg.v1.ecg_pb2 import Ecg, EcgOptions, EcgRequest, ListOptionsRequest
+from aetioecg.v1.ecg_pb2 import Ecg, EcgCheck, EcgOptions, EcgRequest, ListOptionsRequest
 
 
 class _Servicer(ecg_pb2_grpc.EcgServiceServicer):
@@ -22,6 +22,12 @@ class _Servicer(ecg_pb2_grpc.EcgServiceServicer):
             return get_ecg(self.source, request)
         except ValueError as e:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, str(e))
+        except OSError as e:
+            context.abort(grpc.StatusCode.UNAVAILABLE, str(e))
+
+    def CheckEcg(self, request: EcgRequest, context: grpc.ServicerContext) -> EcgCheck:
+        try:
+            return check_ecg(self.source, request)
         except OSError as e:
             context.abort(grpc.StatusCode.UNAVAILABLE, str(e))
 

@@ -8,7 +8,7 @@ from google.protobuf.json_format import MessageToDict
 from mcp import Client
 
 from aetioecg import cli
-from aetioecg.core import LEADS, Recording, get_ecg
+from aetioecg.core import LEADS, Recording, check_ecg, get_ecg
 from aetioecg.mcp_server import build_server
 from aetioecg.ptbxl import PtbXl
 from aetioecg.v1.ecg_pb2 import Attribution, EcgOptions, EcgRequest, Sex, Statement
@@ -135,10 +135,22 @@ def test_get_ecg_validates_and_is_deterministic():
     assert [(s.code, s.description) for s in a.statements] == [("AFIB", "atrial fibrillation"), ("IMI", "inferior MI")]
 
 
+def test_check_ecg(ptbxl):
+    ok = check_ecg(ptbxl, EcgRequest(statements=["AFIB"]))
+    assert ok.available and ok.reason == ""
+    impossible = check_ecg(ptbxl, EcgRequest(statements=["AFIB", "NORM"]))
+    assert not impossible.available and "no PTB-XL record shows all of ['AFIB', 'NORM']" in impossible.reason
+    assert "unknown" in check_ecg(ptbxl, EcgRequest(statements=["NOPE"])).reason
+    empty = check_ecg(ptbxl, EcgRequest())
+    assert not empty.available and "at least one" in empty.reason
+
+
 async def test_mcp_schema_matches_proto_request(ptbxl):
     async with Client(build_server(ptbxl)) as client:
-        tool = next(t for t in (await client.list_tools()).tools if t.name == "get_ecg_svg")
-    assert set(tool.input_schema["properties"]) == {f.json_name for f in EcgRequest.DESCRIPTOR.fields}
+        tools = {t.name: t for t in (await client.list_tools()).tools}
+    fields = {f.json_name for f in EcgRequest.DESCRIPTOR.fields}
+    assert set(tools["get_ecg_svg"].input_schema["properties"]) == fields
+    assert set(tools["check_ecg"].input_schema["properties"]) == fields
 
 
 async def test_mcp_tools(ptbxl):
@@ -146,12 +158,14 @@ async def test_mcp_tools(ptbxl):
         options = await client.call_tool("list_ecg_options", {})
         ok = await client.call_tool("get_ecg_svg", {"statements": ["AFIB"], "seed": 3})
         bad = await client.call_tool("get_ecg_svg", {"statements": ["NOPE"]})
+        checked = await client.call_tool("check_ecg", {"statements": ["AFIB", "NORM"]})
     assert options.structured_content == MessageToDict(ptbxl.options())
     assert not ok.is_error
     resource = ok.content[0].resource
     assert resource.mime_type == "image/svg+xml" and base64.b64decode(resource.blob).startswith(b"<svg")
     assert "image" not in ok.structured_content and ok.structured_content["seed"] == 3
     assert bad.is_error
+    assert not checked.is_error and checked.structured_content["available"] is False and "no PTB-XL" in checked.structured_content["reason"]
 
 
 def test_cli_options_and_get(capsys, tmp_path):
@@ -164,6 +178,8 @@ def test_cli_options_and_get(capsys, tmp_path):
     assert out.read_bytes().startswith(b"<svg")
     printed = json.loads(capsys.readouterr().out)
     assert printed["attribution"]["record"].startswith("ptb-xl/") and "image" not in printed
+    cli.main(["check", str(request)])
+    assert json.loads(capsys.readouterr().out) == {"available": True, "reason": ""}
 
 
 def test_grpc_server(ptbxl):
@@ -185,5 +201,7 @@ def test_grpc_server(ptbxl):
             with pytest.raises(grpc.RpcError) as err:
                 stub.GetEcg(EcgRequest(statements=["NOPE"]))
             assert err.value.code() == grpc.StatusCode.INVALID_ARGUMENT
+            assert stub.CheckEcg(EcgRequest(statements=["AFIB"])).available
+            assert not stub.CheckEcg(EcgRequest(statements=["NOPE"])).available
     finally:
         server.stop(None)

@@ -26,7 +26,7 @@ if _version_not_supported:
 
 
 class EcgServiceStub:
-    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same two endpoints.
+    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same three endpoints.
     """
 
     def __init__(self, channel):
@@ -45,10 +45,15 @@ class EcgServiceStub:
                 request_serializer=aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.SerializeToString,
                 response_deserializer=aetioecg_dot_v1_dot_ecg__pb2.Ecg.FromString,
                 _registered_method=True)
+        self.CheckEcg = channel.unary_unary(
+                '/aetioecg.v1.EcgService/CheckEcg',
+                request_serializer=aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.SerializeToString,
+                response_deserializer=aetioecg_dot_v1_dot_ecg__pb2.EcgCheck.FromString,
+                _registered_method=True)
 
 
 class EcgServiceServicer:
-    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same two endpoints.
+    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same three endpoints.
     """
 
     def ListOptions(self, request, context):
@@ -60,6 +65,14 @@ class EcgServiceServicer:
 
     def GetEcg(self, request, context):
         """One 12-lead ECG showing the requested statements.
+        """
+        context.set_code(grpc.StatusCode.UNIMPLEMENTED)
+        context.set_details('Method not implemented!')
+        raise NotImplementedError('Method not implemented!')
+
+    def CheckEcg(self, request, context):
+        """Whether GetEcg would serve this request, without retrieving or rendering anything: an index lookup.
+        An unservable request is an answer (available = false), never INVALID_ARGUMENT.
         """
         context.set_code(grpc.StatusCode.UNIMPLEMENTED)
         context.set_details('Method not implemented!')
@@ -78,6 +91,11 @@ def add_EcgServiceServicer_to_server(servicer, server):
                     request_deserializer=aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.FromString,
                     response_serializer=aetioecg_dot_v1_dot_ecg__pb2.Ecg.SerializeToString,
             ),
+            'CheckEcg': grpc.unary_unary_rpc_method_handler(
+                    servicer.CheckEcg,
+                    request_deserializer=aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.FromString,
+                    response_serializer=aetioecg_dot_v1_dot_ecg__pb2.EcgCheck.SerializeToString,
+            ),
     }
     generic_handler = grpc.method_handlers_generic_handler(
             'aetioecg.v1.EcgService', rpc_method_handlers)
@@ -87,7 +105,7 @@ def add_EcgServiceServicer_to_server(servicer, server):
 
  # This class is part of an EXPERIMENTAL API.
 class EcgService:
-    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same two endpoints.
+    """Served as-is by `aetioecg grpc`; the CLI and the MCP server expose the same three endpoints.
     """
 
     @staticmethod
@@ -134,6 +152,33 @@ class EcgService:
             '/aetioecg.v1.EcgService/GetEcg',
             aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.SerializeToString,
             aetioecg_dot_v1_dot_ecg__pb2.Ecg.FromString,
+            options,
+            channel_credentials,
+            insecure,
+            call_credentials,
+            compression,
+            wait_for_ready,
+            timeout,
+            metadata,
+            _registered_method=True)
+
+    @staticmethod
+    def CheckEcg(request,
+            target,
+            options=(),
+            channel_credentials=None,
+            call_credentials=None,
+            insecure=False,
+            compression=None,
+            wait_for_ready=None,
+            timeout=None,
+            metadata=None):
+        return grpc.experimental.unary_unary(
+            request,
+            target,
+            '/aetioecg.v1.EcgService/CheckEcg',
+            aetioecg_dot_v1_dot_ecg__pb2.EcgRequest.SerializeToString,
+            aetioecg_dot_v1_dot_ecg__pb2.EcgCheck.FromString,
             options,
             channel_credentials,
             insecure,
