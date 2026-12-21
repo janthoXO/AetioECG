@@ -20,7 +20,7 @@ on:
         type: string
 
 jobs:
-  package:
+  python:
     runs-on: ubuntu-latest
 
     steps:
@@ -35,32 +35,58 @@ jobs:
 
       - name: Change version
         if: ${{ inputs.version }}
-        # Updates pyproject.toml and re-locks, so `uv sync --locked` in the Dockerfile still passes.
         run: uv version ${{ inputs.version }} --no-sync
 
       - name: Build Python package
         run: uv build
-
-      - name: Build Docker Image
-        run: docker build -t aetioecg:${{ inputs.version || 'latest' }} .
-
-      - name: Smoke test Docker Image
-        # A real `get` needs PTB-XL (network or a local copy), so only start the CLI.
-        run: docker run --rm aetioecg:${{ inputs.version || 'latest' }} --help
-
-      - name: Save Docker Image
-        run: docker save aetioecg:${{ inputs.version || 'latest' }} -o aetioecg-${{ inputs.version || 'latest' }}.tar
-
-      - name: Upload Docker Image
-        uses: actions/upload-artifact@v7
-        with:
-          name: docker-image-${{ inputs.version || 'latest' }}
-          path: aetioecg-${{ inputs.version || 'latest' }}.tar
-          if-no-files-found: error
 
       - name: Upload Python package
         uses: actions/upload-artifact@v7
         with:
           name: python-package-${{ inputs.version || 'latest' }}
           path: dist/*
+          if-no-files-found: error
+
+  docker:
+    # Native runner per platform: a dependency without an arm64 wheel breaks only there.
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    env:
+      IMAGE: aetioecg:${{ inputs.version || 'latest' }}-${{ matrix.arch }}
+      TAR: aetioecg-${{ inputs.version || 'latest' }}-${{ matrix.arch }}.tar
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup uv
+        if: ${{ inputs.version }}
+        uses: astral-sh/setup-uv@v10.2.0 # no moving major tags upstream
+
+      - name: Change version
+        if: ${{ inputs.version }}
+        # Updates pyproject.toml and re-locks, so `uv sync --locked` in the Dockerfile still passes.
+        run: uv version ${{ inputs.version }} --no-sync
+
+      - name: Build Docker Image
+        run: docker build -t "$IMAGE" .
+
+      - name: Smoke test Docker Image
+        # A real `get` needs PTB-XL (network or a local copy), so only start the CLI.
+        run: docker run --rm "$IMAGE" --help
+
+      - name: Save Docker Image
+        run: docker save "$IMAGE" -o "$TAR"
+
+      - name: Upload Docker Image
+        uses: actions/upload-artifact@v7
+        with:
+          name: docker-image-${{ inputs.version || 'latest' }}-${{ matrix.arch }}
+          path: ${{ env.TAR }}
           if-no-files-found: error
