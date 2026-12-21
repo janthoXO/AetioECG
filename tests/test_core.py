@@ -37,6 +37,7 @@ SR,sinus rhythm,,,1.0
 SBRAD,sinus bradycardia,,,1.0
 LAFB,left anterior fascicular block,1.0,,
 """
+RATES = {1: 80, 3: 118, 4: 135}  # ventricular rate (bpm); the others unknown
 PTB_LEADS = ["I", "II", "III", "AVR", "AVL", "AVF", "V1", "V2", "V3", "V4", "V5", "V6"]
 
 
@@ -72,7 +73,7 @@ def fake_dir(monkeypatch, tmp_path):
 
 @pytest.fixture
 def ptbxl(fake_dir):
-    return PtbXl(str(fake_dir))
+    return PtbXl(str(fake_dir), RATES)
 
 
 def record_of(ptbxl, **request):
@@ -108,6 +109,15 @@ def test_sex_breaks_ties(ptbxl):
     assert record_of(ptbxl, statements=["NORM"], sex=Sex.SEX_MALE) == "ptb-xl/5"
 
 
+def test_heart_rate_ranks_after_extras_before_flaws(ptbxl):
+    # 1 is clean at 80 bpm, 3 unvalidated at 118, 4 unvalidated at 135, 2 unknown and carries IMI
+    assert record_of(ptbxl, statements=["AFIB"], heart_rate=120) == "ptb-xl/3"
+    assert record_of(ptbxl, statements=["AFIB"], heart_rate=85) == "ptb-xl/1"
+    assert record_of(ptbxl, statements=["AFIB", "IMI"], heart_rate=120) == "ptb-xl/2"  # unknown rate still served
+    rec = ptbxl.retrieve(EcgRequest(statements=["AFIB"], heart_rate=120), random.Random(0))
+    assert rec.heart_rate == 118
+
+
 def test_age_over_89_is_capped(ptbxl):
     assert ptbxl._records[3].age == 90
 
@@ -121,7 +131,7 @@ class FakeSource:
 
     def retrieve(self, request, rng):
         leads = {name: [rng.random()] * 100 for name in LEADS}
-        return Recording(leads, 500, ["AFIB", "IMI"], Sex.SEX_MALE, 50, Attribution(record="fake/1"))
+        return Recording(leads, 500, ["AFIB", "IMI"], Sex.SEX_MALE, 50, 75, Attribution(record="fake/1"))
 
 
 def test_get_ecg_validates_and_is_deterministic():
@@ -134,6 +144,7 @@ def test_get_ecg_validates_and_is_deterministic():
     assert a.SerializeToString() == b.SerializeToString()
     assert a.mime_type == "image/svg+xml" and a.image.startswith(b"<svg")
     assert [(s.code, s.description) for s in a.statements] == [("AFIB", "atrial fibrillation"), ("IMI", "inferior MI")]
+    assert a.heart_rate == 75
 
 
 def test_get_ecg_png():
@@ -155,7 +166,7 @@ def test_check_ecg(ptbxl):
 async def test_mcp_schema_matches_proto_request(ptbxl):
     async with Client(build_server(ptbxl)) as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-    fields = {f.json_name for f in EcgRequest.DESCRIPTOR.fields}
+    fields = {f.name for f in EcgRequest.DESCRIPTOR.fields}
     assert set(tools["get_ecg_svg"].input_schema["properties"]) == fields
     assert set(tools["check_ecg"].input_schema["properties"]) == fields
 

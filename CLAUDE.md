@@ -32,7 +32,7 @@ Ports and adapters with one small core:
 - The one port is `EcgSource` (`options()`, `retrieve(request, rng) -> Recording`, `check(request) -> reason | None`). `ptbxl.py`'s `PtbXl` is the only adapter; a parametric synthesizer is planned as a second. `cli.source()` (cached) is the only place an adapter is chosen; `PTBXL_SOURCE` (folder or URL, default PhysioNet) configures it.
 - Validation, seeding and SVG rendering (`render.py`) are in the core, so a source only produces a `Recording`.
 - The contract is `proto/aetioecg/v1/ecg.proto`. The generated code in `src/aetioecg/v1/` is committed and never hand-edited. JSON uses the proto3 JSON mapping (camelCase, enum names).
-- PTB-XL ranking: fewest extra findings (`SR` not counted), then signal flaws, then sex mismatch, then age gap in 10-year steps, seeded choice among ties; diagnostic statements with likelihood below 50 are ignored.
+- PTB-XL ranking: fewest extra findings (`SR` not counted), then heart-rate gap in 10 bpm steps, then signal flaws, then sex mismatch, then age gap in 10-year steps, seeded choice among ties; diagnostic statements with likelihood below 50 are ignored.
 
 ## Making changes
 
@@ -51,5 +51,5 @@ Ports and adapters with one small core:
 
 ## Repo conventions
 
-- `data/` is git-ignored: a local PTB-XL copy lives there. Never commit dataset files.
+- `data/` is git-ignored: a local PTB-XL copy lives there. Never commit dataset files. The one exception is `src/aetioecg/ptbxl_rates.csv`, a two-column table derived from PTB-XL+ (regenerate with `scripts/ptbxl_plus_rates.py`).
 - AetioMed (`../AetioMed`) is the sister project that embeds these ECGs; its integration contract is in `README-DEV.md#aetiomed-integration`.

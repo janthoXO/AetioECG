@@ -1,6 +1,6 @@
 # AetioECG
 
-> AetioECG is an open-source Python service that returns a real 12-lead ECG as SVG for requested SCP-ECG statements (for example AFIB, IMI, NORM), selected from the PTB-XL dataset by statement, sex and age. It runs as an MCP server for LLM clients, as a gRPC server and as a command-line tool. It uses no LLM.
+> AetioECG is an open-source Python service that returns a real 12-lead ECG as SVG for requested SCP-ECG statements (for example AFIB, IMI, NORM), selected from the PTB-XL dataset by statement, heart rate, sex and age. It runs as an MCP server for LLM clients, as a gRPC server and as a command-line tool. It uses no LLM.
 
 Key facts:
 

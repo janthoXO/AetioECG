@@ -18,9 +18,9 @@ GET_DESCRIPTION = """\
 Get one real-looking 12-lead ECG that shows all requested SCP-ECG statements, as an SVG on grid paper (25 mm/s, 10 mm/mV);
 format IMAGE_FORMAT_PNG returns the same image as PNG.
 statements: codes from list_ecg_options, e.g. ["AFIB"], ["IMI"] or ["NORM"] for a normal ECG.
-sex and age are preferences, not filters. The same arguments and seed return the same ECG.
+sex, age and heart_rate (ventricular rate, bpm) are preferences, not filters. The same arguments and seed return the same ECG.
 Returns the image as an embedded resource and aetioecg.v1.Ecg without the image (actual statements, sex, age, seed, attribution)
-in proto3 JSON as structured content. The ECG may show further statements than requested; they are all listed."""
+in proto3 JSON as structured content; heartRate is the ECG's measured ventricular rate. The ECG may show further statements than requested; they are all listed."""
 
 CHECK_DESCRIPTION = """\
 Dry run of get_ecg_svg: whether it would return an ECG for these arguments, without retrieving or rendering one. Cheap.
@@ -44,8 +44,16 @@ def build_server(source: EcgSource) -> MCPServer:
         age: int | None = None,
         seed: int | None = None,
         format: Literal["IMAGE_FORMAT_UNSPECIFIED", "IMAGE_FORMAT_SVG", "IMAGE_FORMAT_PNG"] = "IMAGE_FORMAT_UNSPECIFIED",
+        heart_rate: int | None = None,
     ) -> CallToolResult:
-        fields: dict[str, Any] = {"statements": statements, "sex": sex, "age": age, "seed": seed, "format": format}
+        fields: dict[str, Any] = {
+            "statements": statements,
+            "sex": sex,
+            "age": age,
+            "seed": seed,
+            "format": format,
+            "heart_rate": heart_rate,
+        }
         request = ParseDict({k: v for k, v in fields.items() if v is not None}, EcgRequest())
         ecg = await anyio.to_thread.run_sync(get_ecg, source, request)
         ext = "png" if ecg.mime_type == "image/png" else "svg"
@@ -63,8 +71,16 @@ def build_server(source: EcgSource) -> MCPServer:
         age: int | None = None,
         seed: int | None = None,
         format: Literal["IMAGE_FORMAT_UNSPECIFIED", "IMAGE_FORMAT_SVG", "IMAGE_FORMAT_PNG"] = "IMAGE_FORMAT_UNSPECIFIED",
+        heart_rate: int | None = None,
     ) -> CallToolResult:
-        fields: dict[str, Any] = {"statements": statements, "sex": sex, "age": age, "seed": seed, "format": format}
+        fields: dict[str, Any] = {
+            "statements": statements,
+            "sex": sex,
+            "age": age,
+            "seed": seed,
+            "format": format,
+            "heart_rate": heart_rate,
+        }
         request = ParseDict({k: v for k, v in fields.items() if v is not None}, EcgRequest())
         check = MessageToDict(await anyio.to_thread.run_sync(check_ecg, source, request), always_print_fields_with_no_presence=True)
         return CallToolResult(content=[TextContent(text=json.dumps(check))], structured_content=check)

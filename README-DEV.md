@@ -93,17 +93,22 @@ CI regenerates and fails when `git diff src/aetioecg/v1` is not empty.
 **Ranking.** Among candidates, the lowest tuple wins, in this order:
 
 1. number of extra findings (statements beyond those requested; sinus rhythm `SR` is not counted),
-2. signal flaws: one per noise annotation (`baseline_drift`, `static_noise`, `burst_noise`, `electrodes_problems`), plus one when the record was not validated by a human,
-3. sex mismatch (only when a sex was requested),
-4. age gap in 10-year steps (only when an age was requested and known).
+2. heart-rate gap in 10 bpm steps (only when a heart rate was requested; a record with unknown rate ranks behind every known one),
+3. signal flaws: one per noise annotation (`baseline_drift`, `static_noise`, `burst_noise`, `electrodes_problems`), plus one when the record was not validated by a human,
+4. sex mismatch (only when a sex was requested),
+5. age gap in 10-year steps (only when an age was requested and known).
+
+Heart rate comes before flaws: a visibly wrong rate is worse than a slightly noisy trace.
 
 Ties are broken by a choice from the seeded `rng`, so request plus seed is deterministic.
+
+**Heart rate.** PTB-XL has no rate column. `ptbxl_rates.csv` (bundled, about 190 KB) maps every `ecg_id` to its ventricular rate in bpm, `HR_Ventr_Global` from the GE 12SL features of [PTB-XL+](https://physionet.org/content/ptb-xl-plus/1.0.1/) 1.0.1 (CC BY 4.0, all 21,799 records). `scripts/ptbxl_plus_rates.py` regenerates it (streams the 89 MB feature file). `Ecg.heart_rate` is that value for the chosen record. `PtbXl(base, rates)` takes another table, as the tests do.
 
 **Age.** PTB-XL codes ages above 89 as 300; AetioECG caps them at 90. Age may be unknown for a record (`Ecg.age` unset).
 
 **Signal.** Records are WFDB format 16 (interleaved little-endian int16), the only format PTB-XL uses; the reader parses header and data by hand, applies gain and baseline, and rejects any other format. Lead names `AVR`, `AVL`, `AVF` become `aVR`, `aVL`, `aVF`.
 
-**Attribution.** Every `Ecg` carries `record` (`ptb-xl/<ecg_id>`), the PTB-XL citation (DOI 10.13026/kfzx-aw45) and `CC BY 4.0`.
+**Attribution.** Every `Ecg` carries `record` (`ptb-xl/<ecg_id>`), the PTB-XL citation (DOI 10.13026/kfzx-aw45) and `CC BY 4.0`. The image is PTB-XL's; only the rate table derives from PTB-XL+, credited in the README.
 
 ## Data access
 

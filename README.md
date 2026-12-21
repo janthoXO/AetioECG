@@ -1,6 +1,6 @@
 # AetioECG: 12-Lead ECG Provider for Medical Education
 
-**AetioECG is an open-source Python MCP server, gRPC server and CLI that returns a real 12-lead ECG as SVG for the SCP-ECG statements you ask for, such as atrial fibrillation (`AFIB`) or inferior myocardial infarction (`IMI`). The ECGs are real recordings from the PTB-XL dataset, selected by statement, sex and age. It is built for medical education and virtual-patient platforms.**
+**AetioECG is an open-source Python MCP server, gRPC server and CLI that returns a real 12-lead ECG as SVG for the SCP-ECG statements you ask for, such as atrial fibrillation (`AFIB`) or inferior myocardial infarction (`IMI`). The ECGs are real recordings from the PTB-XL dataset, selected by statement, heart rate, sex and age. It is built for medical education and virtual-patient platforms.**
 
 [![Build](https://github.com/janthoXO/AetioECG/actions/workflows/build.yml/badge.svg)](https://github.com/janthoXO/AetioECG/actions/workflows/build.yml)
 ![Python 3.13](https://img.shields.io/badge/python-3.13-blue)
@@ -23,7 +23,7 @@
 
 ## What is AetioECG?
 
-AetioECG answers one question: "show me an ECG with these findings". The caller names one or more [SCP-ECG](https://physionet.org/content/ptb-xl/1.0.3/) statement codes and, optionally, a preferred sex and age. AetioECG picks the best-matching real recording from PTB-XL and renders it as an SVG on grid paper: twelve leads in a 3x4 layout plus a lead II rhythm strip, at 25 mm/s and 10 mm/mV.
+AetioECG answers one question: "show me an ECG with these findings". The caller names one or more [SCP-ECG](https://physionet.org/content/ptb-xl/1.0.3/) statement codes and, optionally, a preferred heart rate, sex and age. AetioECG picks the best-matching real recording from PTB-XL and renders it as an SVG on grid paper: twelve leads in a 3x4 layout plus a lead II rhythm strip, at 25 mm/s and 10 mm/mV.
 
 It first lists every statement code it can produce (`list_ecg_options`), so a client never has to guess codes. The contract is a protobuf schema, [`proto/aetioecg/v1/ecg.proto`](proto/aetioecg/v1/ecg.proto), spoken as proto3 JSON.
 
@@ -33,7 +33,7 @@ AetioECG is for education only and not for clinical use. It uses no LLM.
 
 - **Real ECGs**: recordings from PTB-XL (21,799 ECGs of 10 s, 12 leads), not generated waveforms.
 - **Statement-based**: ask for any SCP-ECG code in the dataset (diagnostic, form or rhythm statements); several codes must all be shown.
-- **Best-match selection**: fewest extra findings first, then cleanest signal, then the requested sex, then the closest age. See the [Developer Guide](README-DEV.md#ptb-xl-adapter).
+- **Best-match selection**: fewest extra findings first, then the closest heart rate, then cleanest signal, then the requested sex, then the closest age. See the [Developer Guide](README-DEV.md#ptb-xl-adapter).
 - **Reproducible**: the same request and seed return the same ECG; the seed is returned with every result.
 - **Local or online data**: read PTB-XL straight from PhysioNet (the default, nothing to download) or from a local copy.
 - **Attribution included**: every result carries the record id, the PTB-XL citation and the license.
@@ -117,8 +117,8 @@ For a networked deployment, run `uv run aetioecg mcp --http` and connect to `htt
 Tools:
 
 - `list_ecg_options()`: every valid statement code with description and kind. Call this first.
-- `get_ecg_svg(statements, sex?, age?, seed?, format?)`: one ECG as an embedded `image/svg+xml` (or `image/png`) resource, plus the result without the image as structured content.
-- `check_ecg(statements, sex?, age?, seed?, format?)`: dry run of `get_ecg_svg`, cheap; says whether an ECG exists for these arguments and why not. Call it before `get_ecg_svg`.
+- `get_ecg_svg(statements, sex?, age?, seed?, format?, heart_rate?)`: one ECG as an embedded `image/svg+xml` (or `image/png`) resource, plus the result without the image as structured content.
+- `check_ecg(statements, sex?, age?, seed?, format?, heart_rate?)`: dry run of `get_ecg_svg`, cheap; says whether an ECG exists for these arguments and why not. Call it before `get_ecg_svg`.
 
 ### gRPC
 
@@ -143,6 +143,7 @@ Request (`aetioecg.v1.EcgRequest`, proto3 JSON, [`examples/request.json`](exampl
 - `age`: preferred age in years, a preference. Ages above 89 count as 90 (PTB-XL does not give exact ages above 89).
 - `seed`: optional. Omit for a random one, which is returned.
 - `format`: optional. `IMAGE_FORMAT_PNG` returns the same ECG as a 2600x1300 PNG instead of SVG.
+- `heartRate`: preferred ventricular rate in bpm, a preference. The response's `heartRate` is the chosen ECG's measured rate.
 
 Response for this request (`aetioecg.v1.Ecg`; the CLI prints it without `image`):
 
@@ -155,6 +156,7 @@ Response for this request (`aetioecg.v1.Ecg`; the CLI prints it without `image`)
   "sex": "SEX_FEMALE",
   "age": 78,
   "seed": 7,
+  "heartRate": 175,
   "attribution": {
     "record": "ptb-xl/4161",
     "citation": "Wagner, P., Strodthoff, N., ... https://doi.org/10.13026/kfzx-aw45",
@@ -210,6 +212,12 @@ ECGs come from PTB-XL 1.0.3, licensed [CC BY 4.0](https://creativecommons.org/li
 > Wagner, P., Strodthoff, N., Bousseljot, R., Samek, W., & Schaeffter, T. (2022). PTB-XL, a large publicly available electrocardiography dataset (version 1.0.3). PhysioNet. https://doi.org/10.13026/kfzx-aw45
 
 Every result carries this citation and the record id in `attribution`. Wagner et al., "PTB-XL, a large publicly available electrocardiography dataset", Scientific Data 7, 154 (2020) is the accompanying paper.
+
+Heart rates (`src/aetioecg/ptbxl_rates.csv`) come from PTB-XL+ 1.0.1, also [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+
+> Strodthoff, N., Mehari, T., Nagel, C., Aston, P. J., Sundar, A., Graff, C., Kanters, J. K., Haverkamp, W., Doessel, O., Loewe, A., Bär, M., & Schaeffter, T. (2023). PTB-XL+, a comprehensive electrocardiographic feature dataset (version 1.0.1). PhysioNet. https://doi.org/10.13026/g6h6-7g88
+
+Its paper: Strodthoff et al., "PTB-XL+, a comprehensive electrocardiographic feature dataset", Scientific Data 10, 279 (2023).
 
 ## Related Projects
 
