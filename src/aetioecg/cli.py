@@ -9,7 +9,7 @@ from pydantic import AliasChoices, BaseModel, Field
 from pydantic_settings import CliApp, CliPositionalArg, CliSettingsSource, CliSubCommand
 
 from aetioecg import grpc_server
-from aetioecg.core import EcgSource, get_ecg, list_options
+from aetioecg.core import EcgSource, check_ecg, get_ecg, list_options
 from aetioecg.mcp_server import build_server
 from aetioecg.ptbxl import PHYSIONET, PtbXl
 from aetioecg.v1.ecg_pb2 import EcgRequest
@@ -41,6 +41,16 @@ class Get(BaseModel):
         ecg.ClearField("image")
         print(MessageToJson(ecg))
         print(f"wrote {self.output}", file=sys.stderr)
+
+
+class Check(BaseModel):
+    """Print whether `get` would serve an EcgRequest JSON file (aetioecg.v1.EcgCheck, proto3 JSON); no ECG is retrieved."""
+
+    file: CliPositionalArg[str] = Field(description="EcgRequest JSON file, '-' reads stdin")
+
+    def cli_cmd(self) -> None:
+        text = sys.stdin.read() if self.file == "-" else Path(self.file).read_text(encoding="utf-8")
+        print(MessageToJson(check_ecg(source(), Parse(text, EcgRequest())), always_print_fields_with_no_presence=True))
 
 
 class Mcp(BaseModel):
@@ -76,6 +86,7 @@ class App(BaseModel):
 
     options: CliSubCommand[Options]
     get: CliSubCommand[Get]
+    check: CliSubCommand[Check]
     mcp: CliSubCommand[Mcp]
     grpc: CliSubCommand[Grpc]
 

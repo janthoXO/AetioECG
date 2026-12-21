@@ -88,3 +88,11 @@ class Ecg(_message.Message):
     seed: int
     attribution: Attribution
     def __init__(self, mime_type: _Optional[str] = ..., image: _Optional[bytes] = ..., statements: _Optional[_Iterable[_Union[Statement, _Mapping]]] = ..., sex: _Optional[_Union[Sex, str]] = ..., age: _Optional[int] = ..., seed: _Optional[int] = ..., attribution: _Optional[_Union[Attribution, _Mapping]] = ...) -> None: ...
+
+class EcgCheck(_message.Message):
+    __slots__ = ("available", "reason")
+    AVAILABLE_FIELD_NUMBER: _ClassVar[int]
+    REASON_FIELD_NUMBER: _ClassVar[int]
+    available: bool
+    reason: str
+    def __init__(self, available: _Optional[bool] = ..., reason: _Optional[str] = ...) -> None: ...
